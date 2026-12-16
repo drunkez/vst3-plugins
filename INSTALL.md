@@ -1,12 +1,12 @@
-# Installing Dynamic AQ from GitHub Actions
+# Installing Dynamic AQ
 
-Open [Native VST3 builds](https://github.com/drunkez/vst3-plugins/actions/workflows/build.yml) while signed in to GitHub. Choose a successful run on main. In Artifacts, download the build for your platform and extract the archive and the ZIP inside it.
+Download the ZIP for your operating system from the [latest release](https://github.com/drunkez/vst3-plugins/releases/latest). Extract it once.
 
 Copy the entire Dynamic AQ.vst3 bundle to the directory for your platform.
 
 | Platform | Directory |
 | --- | --- |
-| Windows x64 | `C:\\Program Files\\Common Files\\VST3\\` |
+| Windows x64 | `C:\Program Files\Common Files\VST3\` |
 | macOS Intel or Apple Silicon | `~/Library/Audio/Plug-Ins/VST3/` |
 | Linux x86-64 | `~/.vst3/` |
 

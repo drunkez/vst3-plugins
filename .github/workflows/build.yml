@@ -1,5 +1,11 @@
 name: Native VST3 builds
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+    tags: ['v*.*.*']
+    paths-ignore: ['**/*.md', '.github/workflows/initial-release.yml']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 
@@ -53,3 +59,41 @@ jobs:
           name: Dynamic-AQ-${{ matrix.platform }}
           path: Dynamic-AQ-*.zip
           if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Match release tag to plugin version
+        run: |
+          version=$(awk '/^project\(DynamicAQ VERSION / {print $3}' CMakeLists.txt)
+          test "$TAG" = "v$version"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Dynamic-AQ-*
+          merge-multiple: true
+      - name: Publish binaries and checksums
+        run: |
+          for os in windows-x64 macos-universal linux-x86_64; do
+            unzip -tq "Dynamic-AQ-$os.zip"
+          done
+          sha256sum Dynamic-AQ-*.zip > SHA256SUMS.txt
+          gh release create "$TAG" Dynamic-AQ-*.zip SHA256SUMS.txt --verify-tag --title "Dynamic AQ $TAG" --notes "Extract the ZIP and copy the entire Dynamic AQ.vst3 bundle into your VST3 folder. The universal macOS build supports Intel and Apple Silicon and is not notarized. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
+      - name: Verify public downloads without credentials
+        run: |
+          mkdir verify && cd verify
+          for asset in SHA256SUMS.txt Dynamic-AQ-{windows-x64,macos-universal,linux-x86_64}.zip; do
+            curl -fsSL --retry 5 --retry-all-errors -o "$asset" "https://github.com/$GH_REPO/releases/latest/download/$asset"
+          done
+          sha256sum -c ../SHA256SUMS.txt
+          cmp SHA256SUMS.txt ../SHA256SUMS.txt

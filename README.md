@@ -2,7 +2,17 @@
 
 Six-band dynamic EQ with a JUCE 8 / CMake VST3 target for Windows x64, Linux x86-64 and universal macOS (Intel and Apple Silicon). The original Linux host adapter remains in `legacy/`. Both versions use `engine.hpp` and `panel.hpp`. The [F6 workflow](https://assets.wavescdn.com/pdf/plugins/f6.pdf) inspired this independent implementation. It does not import Waves presets.
 
-## Build version 2
+## Download the latest VST3
+
+[![Download Windows x64](https://img.shields.io/badge/Windows%20x64-Download-1473DA?style=for-the-badge)](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-windows-x64.zip)
+[![Download macOS Universal](https://img.shields.io/badge/macOS%20Universal-Download-434953?style=for-the-badge)](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-macos-universal.zip)
+[![Download Linux x86_64](https://img.shields.io/badge/Linux%20x86__64-Download-217663?style=for-the-badge)](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-linux-x86_64.zip)
+
+The macOS bundle supports Intel and Apple Silicon. Extract the ZIP and copy the complete `Dynamic AQ.vst3` bundle to your [plugin directory](INSTALL.md). The macOS build is not notarized.
+
+[All versions](https://github.com/drunkez/vst3-plugins/releases) · [SHA-256 checksums](https://github.com/drunkez/vst3-plugins/releases/latest/download/SHA256SUMS.txt)
+
+## Build from source
 
 Use CMake 3.22+, Git and a native C++20 toolchain. Configuration fetches [JUCE 8.0.12](https://github.com/juce-framework/JUCE/releases/tag/8.0.12). For an offline build add `-DJUCE_SOURCE_DIR=/absolute/path/to/JUCE` to the configure command. Check JUCE's license before distributing a build.
 
@@ -34,7 +44,7 @@ cmake --build build --config Release --parallel 2
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The [GitHub Actions workflow](.github/workflows/build.yml) automates these builds and packages the bundles. It runs on pushes, pull requests and manual dispatch. The workflow does not provide developer signing or notarization.
+The [GitHub Actions workflow](.github/workflows/build.yml) automates these builds and packages the bundles. It runs on pushes, pull requests and manual dispatch. To publish a release, update the project version in CMakeLists.txt and push the matching tag, such as `v2.0.1`. After all three builds pass, the workflow publishes the ZIPs and checksums and verifies the public downloads. The workflow does not provide developer signing or notarization.
 
 ## Install
 
@@ -46,7 +56,7 @@ Copy the complete `build/DynamicAQ_artefacts/Release/VST3/Dynamic AQ.vst3` bundl
 | macOS | `~/Library/Audio/Plug-Ins/VST3/` |
 | Linux | `~/.vst3/` |
 
-**Version 1 sessions** use a different VST3 class ID and automation IDs. Keep the original bundle if older sessions depend on it. On Linux, place version 2 in a subdirectory such as `~/.vst3/AQ2/` to avoid overwriting the original. The root-level VST3 and Linux zip belong to version 1. The root Makefile builds only the original adapter with X11 and Cairo. Run `make check` for its tests.
+**Version 1 sessions** use a different VST3 class ID and automation IDs. Keep the original bundle if older sessions depend on it. On Linux, place version 2 in a subdirectory such as `~/.vst3/AQ2/` to avoid overwriting the original. The root Makefile builds only the original adapter with X11 and Cairo. Run `make check` for its tests.
 
 ## First use
 
@@ -64,4 +74,4 @@ The default signal path is flat. To reduce a harsh resonance, drag a node to its
 
 The shared engine tests cover mono and stereo in-place processing, absent and active sidechain, boost, cut, dry mix and bypass at 44.1, 48 and 96 kHz. To configure only these tests, add `-DAQ_BUILD_PLUGIN=OFF` to the CMake configure command. The engine uses 32-bit floating-point audio with double-precision filter state.
 
-The original Linux adapter passed the Ardour scanner and offscreen editor tests. The preview uses its Cairo renderer. The JUCE builds and live DAW behavior remain unverified. For a host check, insert the plugin, automate a band, route an external key, test Listen and bypass, then save and reopen the project to confirm recall.
+The original Linux adapter passed the Ardour scanner and offscreen editor tests. The preview uses its Cairo renderer. The JUCE builds passed the automated engine tests on all three platforms. Live DAW behavior remains unverified. For a host check, insert the plugin, automate a band, route an external key, test Listen and bypass, then save and reopen the project to confirm recall.
