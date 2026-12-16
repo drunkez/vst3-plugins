@@ -2,6 +2,8 @@
 
 Five independent effects for Windows x64, Linux x86-64 and universal macOS. Download only the effects you need.
 
+AQ FET and AQ Bus now include [interactive compression curves](effects/README.md#reading-the-compressor-graph). Drag the graph to adjust threshold or Shift-drag to set knee width.
+
 | Plugin | Windows | Linux | macOS |
 | --- | --- | --- | --- |
 | **AQ Echo** · Tempo delay | [x64](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Echo-windows-x64.zip) | [x86-64](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Echo-linux-x86_64.zip) | [Universal](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Echo-macos-universal.zip) |
@@ -46,7 +48,7 @@ cmake --build build --config Release --parallel 2
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The [GitHub Actions workflow](.github/workflows/build.yml) automates Windows, Linux and universal Mac builds (macOS 26 runner) and packages the bundles. It runs on pushes, pull requests and manual dispatch. To publish a release, update the project version in CMakeLists.txt and push the matching tag, such as `v2.1.1`. After all 15 builds pass, the workflow publishes the ZIPs and checksums and verifies the public downloads. The workflow does not provide developer signing or notarization.
+The [GitHub Actions workflow](.github/workflows/build.yml) automates Windows, Linux and universal Mac builds (macOS 26 runner) and packages the bundles. It runs on pushes, pull requests and manual dispatch. To publish a release, update the project version in CMakeLists.txt and push the matching tag, such as `v2.1.2`. After all 15 builds pass, the workflow publishes the ZIPs and checksums and verifies the public downloads. The workflow does not provide developer signing or notarization.
 
 ## Install
 
