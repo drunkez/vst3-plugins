@@ -5,10 +5,10 @@ Six-band dynamic EQ with a JUCE 8 / CMake VST3 target for Windows x64, Linux x86
 ## Download Dynamic AQ VST3
 
 [![Download Windows x64](https://img.shields.io/badge/Windows%20x64-Download-1473DA?style=for-the-badge)](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-windows-x64.zip)
-[![Download macOS Universal](https://img.shields.io/badge/macOS%20v2.0.0-Download-434953?style=for-the-badge)](https://github.com/drunkez/vst3-plugins/releases/download/v2.0.0/Dynamic-AQ-macos-universal.zip)
+[![Download macOS Universal](https://img.shields.io/badge/macOS%20Universal-Download-434953?style=for-the-badge)](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-macos-universal.zip)
 [![Download Linux x86_64](https://img.shields.io/badge/Linux%20x86__64-Download-217663?style=for-the-badge)](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-linux-x86_64.zip)
 
-The archived macOS v2.0.0 bundle supports Intel and Apple Silicon. Extract the ZIP and copy the complete `Dynamic AQ.vst3` bundle to your [plugin directory](INSTALL.md). The macOS build is not notarized.
+The macOS bundle supports Intel and Apple Silicon. Extract the ZIP and copy the complete `Dynamic AQ.vst3` bundle to your [plugin directory](INSTALL.md). The macOS build is not notarized.
 
 [All versions](https://github.com/drunkez/vst3-plugins/releases) · [SHA-256 checksums](https://github.com/drunkez/vst3-plugins/releases/latest/download/SHA256SUMS.txt)
 
@@ -44,7 +44,7 @@ cmake --build build --config Release --parallel 2
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The [GitHub Actions workflow](.github/workflows/build.yml) automates Windows and Linux builds and packages the bundles. It runs on pushes, pull requests and manual dispatch. To publish a release, update the project version in CMakeLists.txt and push the matching tag, such as `v2.0.1`. After both builds pass, the workflow publishes the ZIPs and checksums and verifies the public downloads. The workflow does not provide developer signing or notarization.
+The [GitHub Actions workflow](.github/workflows/build.yml) automates Windows, Linux and universal Mac builds (macOS 26 runner) and packages the bundles. It runs on pushes, pull requests and manual dispatch. To publish a release, update the project version in CMakeLists.txt and push the matching tag, such as `v2.0.1`. After all three builds pass, the workflow publishes the ZIPs and checksums and verifies the public downloads. The workflow does not provide developer signing or notarization.
 
 ## Install
 

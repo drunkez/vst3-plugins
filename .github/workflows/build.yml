@@ -19,6 +19,8 @@ jobs:
             platform: linux-x86_64
           - os: windows-2022
             platform: windows-x64
+          - os: macos-26
+            platform: macos-universal
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +37,8 @@ jobs:
           opts=()
           if [[ "$RUNNER_OS" == Windows ]]; then
             opts+=(-A x64)
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            opts+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0")
           fi
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "${opts[@]}"
       - run: cmake --build build --config Release --parallel 2
@@ -45,6 +49,7 @@ jobs:
           cd build/DynamicAQ_artefacts/Release/VST3
           bundle="Dynamic AQ.vst3"
           case "$RUNNER_OS" in
+            macOS) lipo "$bundle/Contents/MacOS/Dynamic AQ" -verify_arch arm64 x86_64 ;;
             Windows) test -s "$bundle/Contents/x86_64-win/Dynamic AQ.vst3" ;;
             Linux) test -s "$bundle/Contents/x86_64-linux/Dynamic AQ.so" ;;
           esac
@@ -79,15 +84,15 @@ jobs:
           merge-multiple: true
       - name: Publish binaries and checksums
         run: |
-          for os in windows-x64 linux-x86_64; do
+          for os in windows-x64 macos-universal linux-x86_64; do
             unzip -tq "Dynamic-AQ-$os.zip"
           done
           sha256sum Dynamic-AQ-*.zip > SHA256SUMS.txt
-          gh release create "$TAG" Dynamic-AQ-*.zip SHA256SUMS.txt --verify-tag --title "Dynamic AQ $TAG" --notes "Extract the ZIP and copy the entire Dynamic AQ.vst3 bundle into your VST3 folder. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
+          gh release create "$TAG" Dynamic-AQ-*.zip SHA256SUMS.txt --verify-tag --title "Dynamic AQ $TAG" --notes "Extract the ZIP and copy the entire Dynamic AQ.vst3 bundle into your VST3 folder. The universal macOS build is not notarized. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
       - name: Verify public downloads without credentials
         run: |
           mkdir verify && cd verify
-          for asset in SHA256SUMS.txt Dynamic-AQ-{windows-x64,linux-x86_64}.zip; do
+          for asset in SHA256SUMS.txt Dynamic-AQ-{windows-x64,macos-universal,linux-x86_64}.zip; do
             curl -fsSL --retry 5 --retry-all-errors -o "$asset" "https://github.com/$GH_REPO/releases/latest/download/$asset"
           done
           sha256sum -c ../SHA256SUMS.txt
