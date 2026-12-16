@@ -1,0 +1,55 @@
+name: Native VST3 builds
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+          - os: windows-2022
+            platform: windows-x64
+          - os: macos-15
+            platform: macos-universal
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev
+      - name: Configure
+        shell: bash
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
+        run: |
+          opts=()
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            opts+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0")
+          elif [[ "$RUNNER_OS" == Windows ]]; then
+            opts+=(-A x64)
+          fi
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "${opts[@]}"
+      - run: cmake --build build --config Release --parallel 2
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Check and package bundle
+        shell: bash
+        run: |
+          cd build/DynamicAQ_artefacts/Release/VST3
+          bundle="Dynamic AQ.vst3"
+          case "$RUNNER_OS" in
+            macOS) lipo -verify_arch arm64 x86_64 "$bundle/Contents/MacOS/Dynamic AQ" ;;
+            Windows) test -s "$bundle/Contents/x86_64-win/Dynamic AQ.vst3" ;;
+            Linux) test -s "$bundle/Contents/x86_64-linux/Dynamic AQ.so" ;;
+          esac
+          cmake -E tar cf "$GITHUB_WORKSPACE/Dynamic-AQ-${{ matrix.platform }}.zip" --format=zip "$bundle"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dynamic-AQ-${{ matrix.platform }}
+          path: Dynamic-AQ-*.zip
+          if-no-files-found: error
