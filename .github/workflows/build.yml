@@ -14,6 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        plugin: [DynamicAQ, AQEcho, AQFET, AQBus, AQSpace]
+        os: [ubuntu-24.04, windows-2022, macos-26]
         include:
           - os: ubuntu-24.04
             platform: linux-x86_64
@@ -41,35 +43,39 @@ jobs:
             opts+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0")
           fi
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "${opts[@]}"
-      - run: cmake --build build --config Release --parallel 2
+      - run: cmake --build build --config Release --parallel 2 --target ${{ matrix.plugin }}_VST3 EngineTests EffectsTests
       - run: ctest --test-dir build -C Release --output-on-failure
       - name: Check and package bundle
         shell: bash
         run: |
-          cd build/DynamicAQ_artefacts/Release/VST3
-          bundle="Dynamic AQ.vst3"
+          cd "build/${{ matrix.plugin }}_artefacts/Release/VST3"
+          bundles=(*.vst3)
+          test "${#bundles[@]}" -eq 1
+          bundle="${bundles[0]}"
+          name="${bundle%.vst3}"
+          slug="${name// /-}"
           case "$RUNNER_OS" in
-            macOS) lipo "$bundle/Contents/MacOS/Dynamic AQ" -verify_arch arm64 x86_64 ;;
-            Windows) test -s "$bundle/Contents/x86_64-win/Dynamic AQ.vst3" ;;
-            Linux) test -s "$bundle/Contents/x86_64-linux/Dynamic AQ.so" ;;
+            macOS) lipo "$bundle/Contents/MacOS/$name" -verify_arch arm64 x86_64 ;;
+            Windows) test -s "$bundle/Contents/x86_64-win/$name.vst3" ;;
+            Linux) test -s "$bundle/Contents/x86_64-linux/$name.so" ;;
           esac
-          cmake -E tar cf "$GITHUB_WORKSPACE/Dynamic-AQ-${{ matrix.platform }}.zip" --format=zip "$bundle"
+          cmake -E tar cf "$GITHUB_WORKSPACE/$slug-${{ matrix.platform }}.zip" --format=zip "$bundle"
       - uses: actions/upload-artifact@v4
         with:
-          name: Dynamic-AQ-${{ matrix.platform }}
-          path: Dynamic-AQ-*.zip
+          name: ${{ matrix.plugin }}-${{ matrix.platform }}
+          path: "*.zip"
           if-no-files-found: error
 
   publish:
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish AQ suite v2.1.0'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v2.1.0' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,20 +86,19 @@ jobs:
           test "$TAG" = "v$version"
       - uses: actions/download-artifact@v4
         with:
-          pattern: Dynamic-AQ-*
           merge-multiple: true
       - name: Publish binaries and checksums
         run: |
-          for os in windows-x64 macos-universal linux-x86_64; do
-            unzip -tq "Dynamic-AQ-$os.zip"
+          for zip in {Dynamic-AQ,AQ-Echo,AQ-FET,AQ-Bus,AQ-Space}-{windows-x64,macos-universal,linux-x86_64}.zip; do
+            unzip -tq "$zip"
           done
-          sha256sum Dynamic-AQ-*.zip > SHA256SUMS.txt
-          gh release create "$TAG" Dynamic-AQ-*.zip SHA256SUMS.txt --verify-tag --title "Dynamic AQ $TAG" --notes "Extract the ZIP and copy the entire Dynamic AQ.vst3 bundle into your VST3 folder. The universal macOS build is not notarized. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
+          sha256sum *.zip > SHA256SUMS.txt
+          gh release create "$TAG" *.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "AQ VST3 Suite $TAG" --notes "Choose your effect and operating system. Extract the ZIP and copy the entire .vst3 bundle into your VST3 folder. The universal macOS builds are not notarized. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
       - name: Verify public downloads without credentials
         run: |
           mkdir verify && cd verify
-          for asset in SHA256SUMS.txt Dynamic-AQ-{windows-x64,macos-universal,linux-x86_64}.zip; do
-            curl -fsSL --retry 5 --retry-all-errors -o "$asset" "https://github.com/$GH_REPO/releases/latest/download/$asset"
+          for asset in SHA256SUMS.txt {Dynamic-AQ,AQ-Echo,AQ-FET,AQ-Bus,AQ-Space}-{windows-x64,macos-universal,linux-x86_64}.zip; do
+            curl -fsSL --retry 5 --retry-all-errors -o "$asset" "https://github.com/$GH_REPO/releases/download/$TAG/$asset"
           done
           sha256sum -c ../SHA256SUMS.txt
           cmp SHA256SUMS.txt ../SHA256SUMS.txt
