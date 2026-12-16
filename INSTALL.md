@@ -1,6 +1,6 @@
 # Installing Dynamic AQ
 
-Download the ZIP for your operating system from the [latest release](https://github.com/drunkez/vst3-plugins/releases/latest). Extract it once.
+Download the Windows or Linux ZIP from the [latest release](https://github.com/drunkez/vst3-plugins/releases/latest). For macOS, download [v2.0.0](https://github.com/drunkez/vst3-plugins/releases/download/v2.0.0/Dynamic-AQ-macos-universal.zip). Extract the ZIP once.
 
 Copy the entire Dynamic AQ.vst3 bundle to the directory for your platform.
 
