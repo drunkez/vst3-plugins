@@ -72,7 +72,29 @@ struct Line {
     }
 };
 
+// Detector level to steady-state gain reduction, in dB.
+struct Curve {
+    float threshold, knee, ratio;
+    bool enabled;
+    Curve(Model m,const Settings& v,float fetKnee=3.f) {
+        const bool fet=m==Fet, all=fet&&v[4]==4;
+        constexpr float ratios[]={4,8,12,20,16}, busRatios[]={2,4,10};
+        ratio=fet?ratios[int(v[4])]:busRatios[int(v[1])];
+        threshold=fet?v[6]-(all?6:0):v[0];
+        knee=fet?fetKnee+(all?9:0):v[6];
+        enabled=!fet||v[9]!=0;
+    }
+    float reduction(float input) const {
+        if(!enabled) return 0;
+        float over=input-threshold;
+        float gr=max(0.f,over);
+        if(knee>0 && std::abs(over)<knee*.5f)
+            gr=(over+knee*.5f)*(over+knee*.5f)/(2*knee);
+        return gr*(1-1/ratio);
+    }
+};
 struct Engine {
+    float fetKnee=3, targetKnee=3, detectorPeak=0;
     Model model;
     float sr=44100, phase=0, reduction=0, fade=1, duck=0;
     Pair hp{},lp{},envelope{},slow{},held{};
@@ -91,7 +113,9 @@ struct Engine {
             for(int i=0;i<2;++i) lines[i].init(int(sr*(model==Echo?4.03f:.7f))+8);
         if(model==Space) for(int i=2;i<10;++i) lines[i].init(int(sr*.15f)+8);
     }
-    void set(Settings values,float bpm=120) {
+    void set(Settings values,float bpm=120,float knee=3) {
+        targetKnee=knee;
+        if(fresh) fetKnee=knee;
         target=values;
         tempo=clamp(bpm,10.f,500.f);
         if(model==Echo && values[1]>0) {
@@ -147,10 +171,8 @@ struct Engine {
     }
     Pair compress(Pair x) {
         const bool fet=model==Fet, all=fet&&p[4]==4;
-        constexpr float ratios[]={4,8,12,20,16}, busRatios[]={2,4,10};
-        float ratio=fet?ratios[int(p[4])]:busRatios[int(p[1])];
-        float threshold=fet?p[6]-(all?6:0):p[0];
-        float knee=fet?(all?12.f:3.f):p[6];
+        if(fet) follow(fetKnee,targetKnee,smooth);
+        Curve curve(model,p,fetKnee);
         float link=p[fet?10:7]*.01f;
         Pair detector{};
         for(int c=0;c<2;++c) {
@@ -158,13 +180,9 @@ struct Engine {
             detector[c]=std::abs(x[c]-(high>0?follow(hp[c],x[c],high):0));
         }
         reduction=0;
+        detectorPeak=peak(detector);
         for(int c=0;c<2;++c) {
-            float over=dB(detector[c]+link*(peak(detector)-detector[c]))-threshold;
-            float gr=max(0.f,over);
-            if(knee>0 && std::abs(over)<knee*.5f)
-                gr=(over+knee*.5f)*(over+knee*.5f)/(2*knee);
-            gr*=1-1/ratio;
-            if(fet && p[9]==0) gr=0;
+            float gr=curve.reduction(dB(detector[c]+link*(detectorPeak-detector[c])));
             float level=follow(envelope[c],gr,gr>envelope[c]?attack:release);
             if(!fet && p[3]==4)
                 level=max(level,follow(slow[c],.85f*gr,(gr>slow[c]?5.f:1.f)/sr));

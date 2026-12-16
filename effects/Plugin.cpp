@@ -4,6 +4,7 @@
 namespace aq {
 namespace j=juce;
 constexpr auto model=Model(AQ_EFFECT);
+constexpr bool compressor=model==Fet||model==Bus;
 constexpr auto& specs=controls[model];
 constexpr unsigned accents[]={0xff50e6cf,0xffffac65,0xff86baff,0xffca9aff};
 const j::Colour accent(accents[model]);
@@ -24,6 +25,9 @@ static State::ParameterLayout layout() {
                   j::AudioParameterFloatAttributes().withLabel(s.unit)));
     }
     l.add(std::make_unique<j::AudioParameterBool>(j::ParameterID{"bypass",1},"Bypass",false));
+    if(model==Fet)
+        l.add(std::make_unique<j::AudioParameterFloat>(j::ParameterID{"knee",1},"Knee",
+              j::NormalisableRange<float>(0,18),3.f,j::AudioParameterFloatAttributes().withLabel("dB")));
     return l;
 }
 
@@ -35,8 +39,16 @@ class Processor final:public j::AudioProcessor {
 public:
     State state{*this,nullptr,j::Identifier("AQState"+j::String(AQ_EFFECT)),layout()};
     std::atomic<float> outPeak{0},gr{0},bpm{120};
+    std::atomic<float> detector{0};
+    std::atomic<float>* knee=nullptr;
+    Settings settings() const {
+        Settings s;
+        for(int i=0;i<12;++i) s[i]=raw[i]->load();
+        return s;
+    }
     Processor():AudioProcessor(BusesProperties().withInput("Input",Set::stereo(),true)
                                                 .withOutput("Output",Set::stereo(),true)) {
+        if(model==Fet) knee=state.getRawParameterValue("knee");
         for(int i=0;i<12;++i) raw[i]=state.getRawParameterValue(key(i));
     }
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
@@ -46,7 +58,7 @@ public:
     void prepareToPlay(double rate,int) override {
         engine.prepare(float(rate));
         meterFall=float(-1/(.4*rate));
-        outPeak=0; gr=0;
+        outPeak=0; gr=0; detector=0;
     }
     void releaseResources() override {}
     void reset() override {
@@ -58,29 +70,30 @@ public:
     void processBlock(j::AudioBuffer<float>& b,j::MidiBuffer&) override {
         j::ScopedNoDenormals guard;
         if(!b.getNumChannels()||getBypassParameter()->getValue()>.5f) return;
-        Settings s;
-        for(int i=0;i<12;++i) s[i]=raw[i]->load();
+        auto s=settings();
         float tempo=120;
         if(model==Echo) {
             if(auto* ph=getPlayHead()) if(auto pos=ph->getPosition())
                 if(auto t=pos->getBpm()) if(*t>0) tempo=float(*t);
             bpm=tempo;
         }
-        engine.set(s,tempo);
+        engine.set(s,tempo,knee?knee->load():3.f);
         auto* l=b.getWritePointer(0);
         auto* r=b.getNumChannels()>1?b.getWritePointer(1):nullptr;
-        float level=0, reduction=0;
+        float level=0, reduction=0, keyPeak=0;
         for(int n=0;n<b.getNumSamples();++n) {
             auto y=engine.tick({l[n],r?r[n]:l[n]});
             l[n]=y[0];
             if(r) r[n]=y[1];
             else if(model==Echo && s[3]==1) l[n]=.5f*(y[0]+y[1]);
             else if(model==Space) l[n]=.5f*(y[0]+y[1]);
+            if(compressor) keyPeak=max(keyPeak,engine.detectorPeak);
             level=max(level,peak(y));
             reduction=max(reduction,engine.reduction);
         }
         float fall=std::exp(meterFall*b.getNumSamples());
         outPeak=max(level,outPeak.load()*fall);
+        detector=max(keyPeak,detector.load()*fall*fall);
         gr=max(reduction,gr.load()*fall);
     }
     void getStateInformation(j::MemoryBlock& b) override {
@@ -136,7 +149,8 @@ class Editor final:public j::AudioProcessorEditor,private j::Timer {
     std::array<std::unique_ptr<State::ComboBoxAttachment>,12> choices;
     std::unique_ptr<State::ButtonAttachment> bypassLink;
     double lastTap=0;
-    void timerCallback() override { repaint(0,0,getWidth(),96); }
+    void timerCallback() override { repaint(0,0,getWidth(),compressor?326:96); }
+    #include "CurveView.inc"
     void set(int i,float v) {
         auto* param=proc.state.getParameter(key(i));
         param->beginChangeGesture();
@@ -146,7 +160,7 @@ class Editor final:public j::AudioProcessorEditor,private j::Timer {
 public:
     explicit Editor(Processor& p):AudioProcessorEditor(p),proc(p) {
         setLookAndFeel(&style);
-        setSize(828,422);
+        setSize(828,compressor?652:422);
         bypass.setClickingTogglesState(true);
         addAndMakeVisible(bypass); bypass.setBounds(718,28,88,34);
         bypassLink=std::make_unique<State::ButtonAttachment>(p.state,"bypass",bypass);
@@ -159,7 +173,7 @@ public:
             };
         }
         for(int i=0;i<12;++i) {
-            int x=18+132*(i%6),y=100+155*(i/6);
+            int x=18+132*(i%6),y=(compressor?330:100)+155*(i/6);
             const auto& s=specs[i];
             if(s.choices) {
                 auto& box=menus[i]; box.setName(s.name);
@@ -180,9 +194,10 @@ public:
         }
         startTimerHz(30);
     }
-    ~Editor() override {stopTimer();setLookAndFeel(nullptr);}
+    ~Editor() override {stopTimer();finishDrag();setLookAndFeel(nullptr);}
     void paint(j::Graphics& g) override {
         g.fillAll(j::Colour(0xff11181f));
+        if(compressor) drawCurve(g);
         auto text=[&](j::String s,int x,int y,int w,float size,j::Colour col,int align){
             g.setColour(col);g.setFont(j::Font(j::FontOptions(size,j::Font::bold)));
             g.drawText(s,x,y,w,24,j::Justification(align));
@@ -205,7 +220,7 @@ public:
             text("HOST   "+j::String(proc.bpm.load(),1)+" BPM",282,45,300,13,accent,j::Justification::centredLeft);
         else meter(45,model==Space?"DUCK":"GR",-proc.gr.load(),proc.gr.load()/24,j::Colour(0xffffb774));
         for(int i=0;i<12;++i) {
-            int x=18+132*(i%6), y=100+155*(i/6);
+            int x=18+132*(i%6), y=(compressor?330:100)+155*(i/6);
             g.setColour(j::Colour(0xff202a34));g.fillRoundedRectangle(float(x+2),float(y),128,148,7);
             text(j::String(specs[i].name).toUpperCase(),x,y+6,132,13,j::Colour(0xffdce6ee),j::Justification::centred);
         }

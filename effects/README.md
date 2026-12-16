@@ -8,6 +8,12 @@ For a dotted eighth delay, select **1/8 D**, set Feedback around 35%, and leave 
 
 Stereo keeps independent repeats on each channel. Ping Pong sums the input to mono and alternates repeats between channels. Reverse R flips the right wet channel's polarity. It can cancel in mono. The filters, colour and drive are inside the feedback loop. Lo-Fi reduces time and amplitude resolution. Feedback above 100% can sustain repeats, so turn down the output before experimenting.
 
+## Reading the compressor graph
+
+AQ FET and AQ Bus show the **compression stage**. X is detector input in dBFS after input trim and key filtering. Y is the corresponding level after gain reduction, before makeup, saturation, mix and output trim. The dashed diagonal represents unity. The coloured curve shows steady-state compression, the vertical line marks the threshold and the shaded area spans the knee. The white dot uses peak-held detector and gain reduction readings, so it can move away from the curve during attack and release.
+
+Drag horizontally on the graph to move the threshold. Shift-drag right or up to soften the knee, or drag the Knee readout directly. Zero width gives a hard knee. FET defaults to 3 dB. All mode adds 9 dB of knee and lowers the effective threshold by 6 dB, preserving the original 12 dB knee. The graph displays these effective values.
+
 ## AQ FET
 
 Start at 4:1 with Attack 3, Release 5, and raise Input until GR peaks at 3–6 dB. Higher timing values make the circuit faster. Attack spans approximately 800 to 20 microseconds and Release spans 1.1 seconds to 50 milliseconds. Match the bypassed level with Output. All selects a stronger curve with extra saturation. Blue adds asymmetry and more drive than Black. Comp Off leaves input, output and colour active. Bypass skips the entire effect.

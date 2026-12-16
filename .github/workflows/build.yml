@@ -14,7 +14,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [DynamicAQ, AQEcho, AQFET, AQBus, AQSpace]
         os: [ubuntu-24.04, windows-2022, macos-26]
         include:
           - os: ubuntu-24.04
@@ -43,39 +42,41 @@ jobs:
             opts+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0")
           fi
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "${opts[@]}"
-      - run: cmake --build build --config Release --parallel 2 --target ${{ matrix.plugin }}_VST3 EngineTests EffectsTests
+      - run: cmake --build build --config Release --parallel 2 --target AQFET_VST3 AQBus_VST3 EngineTests EffectsTests
       - run: ctest --test-dir build -C Release --output-on-failure
       - name: Check and package bundle
         shell: bash
         run: |
-          cd "build/${{ matrix.plugin }}_artefacts/Release/VST3"
-          bundles=(*.vst3)
-          test "${#bundles[@]}" -eq 1
-          bundle="${bundles[0]}"
-          name="${bundle%.vst3}"
-          slug="${name// /-}"
-          case "$RUNNER_OS" in
-            macOS) lipo "$bundle/Contents/MacOS/$name" -verify_arch arm64 x86_64 ;;
-            Windows) test -s "$bundle/Contents/x86_64-win/$name.vst3" ;;
-            Linux) test -s "$bundle/Contents/x86_64-linux/$name.so" ;;
-          esac
-          cmake -E tar cf "$GITHUB_WORKSPACE/$slug-${{ matrix.platform }}.zip" --format=zip "$bundle"
+          for target in AQFET AQBus; do
+            cd "$GITHUB_WORKSPACE/build/${target}_artefacts/Release/VST3"
+            bundles=(*.vst3)
+            test "${#bundles[@]}" -eq 1
+            bundle="${bundles[0]}"
+            name="${bundle%.vst3}"
+            slug="${name// /-}"
+            case "$RUNNER_OS" in
+              macOS) lipo "$bundle/Contents/MacOS/$name" -verify_arch arm64 x86_64 ;;
+              Windows) test -s "$bundle/Contents/x86_64-win/$name.vst3" ;;
+              Linux) test -s "$bundle/Contents/x86_64-linux/$name.so" ;;
+            esac
+            cmake -E tar cf "$GITHUB_WORKSPACE/$slug-${{ matrix.platform }}.zip" --format=zip "$bundle"
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.plugin }}-${{ matrix.platform }}
+          name: Compressors-${{ matrix.platform }}
           path: "*.zip"
           if-no-files-found: error
 
   publish:
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish interactive compressor curves v2.1.1'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.ref_name }}
+      TAG: v2.1.1
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,13 +88,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
+      - name: Preserve unchanged effects from v2.1.0
+        run: |
+          gh release download v2.1.0 -p 'Dynamic-AQ-*.zip' -p 'AQ-Echo-*.zip' -p 'AQ-Space-*.zip' -p SHA256SUMS.txt
+          grep -E '  (Dynamic-AQ|AQ-Echo|AQ-Space)-' SHA256SUMS.txt | sha256sum -c -
       - name: Publish binaries and checksums
         run: |
           for zip in {Dynamic-AQ,AQ-Echo,AQ-FET,AQ-Bus,AQ-Space}-{windows-x64,macos-universal,linux-x86_64}.zip; do
             unzip -tq "$zip"
           done
           sha256sum *.zip > SHA256SUMS.txt
-          gh release create "$TAG" *.zip SHA256SUMS.txt --verify-tag --title "AQ VST3 Suite $TAG" --notes "Choose your effect and operating system. Extract the ZIP and copy the entire .vst3 bundle into your VST3 folder. The universal macOS builds are not notarized. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
+          gh release create "$TAG" *.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "AQ VST3 Suite $TAG" --notes "AQ FET and AQ Bus now have interactive compression curves. Dynamic AQ, AQ Echo and AQ Space remain at 2.1.0. Choose your effect and operating system. Extract the ZIP and copy the entire .vst3 bundle into your VST3 folder. The universal macOS builds are not notarized. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
       - name: Verify public downloads without credentials
         run: |
           mkdir verify && cd verify
