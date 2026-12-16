@@ -43,7 +43,7 @@ jobs:
           cd build/DynamicAQ_artefacts/Release/VST3
           bundle="Dynamic AQ.vst3"
           case "$RUNNER_OS" in
-            macOS) lipo -verify_arch arm64 x86_64 "$bundle/Contents/MacOS/Dynamic AQ" ;;
+            macOS) lipo "$bundle/Contents/MacOS/Dynamic AQ" -verify_arch arm64 x86_64 ;;
             Windows) test -s "$bundle/Contents/x86_64-win/Dynamic AQ.vst3" ;;
             Linux) test -s "$bundle/Contents/x86_64-linux/Dynamic AQ.so" ;;
           esac
