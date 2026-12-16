@@ -3,7 +3,7 @@ on:
   push:
     branches: ['**']
     tags: ['v*.*.*']
-    paths-ignore: ['**/*.md', '.github/workflows/initial-release.yml']
+    paths-ignore: ['**/*.md', '.github/workflows/finish.yml']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -68,14 +68,14 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish AQ suite v2.1.0'))
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v2.1.0' }}
+      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,7 +93,7 @@ jobs:
             unzip -tq "$zip"
           done
           sha256sum *.zip > SHA256SUMS.txt
-          gh release create "$TAG" *.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "AQ VST3 Suite $TAG" --notes "Choose your effect and operating system. Extract the ZIP and copy the entire .vst3 bundle into your VST3 folder. The universal macOS builds are not notarized. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
+          gh release create "$TAG" *.zip SHA256SUMS.txt --verify-tag --title "AQ VST3 Suite $TAG" --notes "Choose your effect and operating system. Extract the ZIP and copy the entire .vst3 bundle into your VST3 folder. The universal macOS builds are not notarized. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
       - name: Verify public downloads without credentials
         run: |
           mkdir verify && cd verify
