@@ -1,16 +1,18 @@
-# Dynamic AQ
+# AQ VST3 Suite
 
-Six-band dynamic EQ with a JUCE 8 / CMake VST3 target for Windows x64, Linux x86-64 and universal macOS (Intel and Apple Silicon). The original Linux host adapter remains in `legacy/`. Both versions use `engine.hpp` and `panel.hpp`. The [F6 workflow](https://assets.wavescdn.com/pdf/plugins/f6.pdf) inspired this independent implementation. It does not import Waves presets.
+Five independent effects for Windows x64, Linux x86-64 and universal macOS. Download only the effects you need.
 
-## Download Dynamic AQ VST3
+| Plugin | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| **AQ Echo** · Tempo delay | [x64](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Echo-windows-x64.zip) | [x86-64](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Echo-linux-x86_64.zip) | [Universal](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Echo-macos-universal.zip) |
+| **AQ FET** · Fast compressor / limiter | [x64](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-FET-windows-x64.zip) | [x86-64](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-FET-linux-x86_64.zip) | [Universal](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-FET-macos-universal.zip) |
+| **AQ Bus** · Mix bus compressor | [x64](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Bus-windows-x64.zip) | [x86-64](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Bus-linux-x86_64.zip) | [Universal](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Bus-macos-universal.zip) |
+| **AQ Space** · Hybrid reverb | [x64](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Space-windows-x64.zip) | [x86-64](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Space-linux-x86_64.zip) | [Universal](https://github.com/drunkez/vst3-plugins/releases/latest/download/AQ-Space-macos-universal.zip) |
+| **Dynamic AQ** · Six-band dynamic EQ | [x64](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-windows-x64.zip) | [x86-64](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-linux-x86_64.zip) | [Universal](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-macos-universal.zip) |
 
-[![Download Windows x64](https://img.shields.io/badge/Windows%20x64-Download-1473DA?style=for-the-badge)](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-windows-x64.zip)
-[![Download macOS Universal](https://img.shields.io/badge/macOS%20Universal-Download-434953?style=for-the-badge)](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-macos-universal.zip)
-[![Download Linux x86_64](https://img.shields.io/badge/Linux%20x86__64-Download-217663?style=for-the-badge)](https://github.com/drunkez/vst3-plugins/releases/latest/download/Dynamic-AQ-linux-x86_64.zip)
+[Installation](INSTALL.md) · [Effects guide](effects/README.md) · [All releases](https://github.com/drunkez/vst3-plugins/releases) · [SHA-256 checksums](https://github.com/drunkez/vst3-plugins/releases/latest/download/SHA256SUMS.txt)
 
-The macOS bundle supports Intel and Apple Silicon. Extract the ZIP and copy the complete `Dynamic AQ.vst3` bundle to your [plugin directory](INSTALL.md). The macOS build is not notarized.
-
-[All versions](https://github.com/drunkez/vst3-plugins/releases) · [SHA-256 checksums](https://github.com/drunkez/vst3-plugins/releases/latest/download/SHA256SUMS.txt)
+Mac bundles support Intel and Apple Silicon and are not notarized. The plugins use original designs. They do not import Waves presets.
 
 ## Build from source
 
@@ -44,11 +46,11 @@ cmake --build build --config Release --parallel 2
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The [GitHub Actions workflow](.github/workflows/build.yml) automates Windows, Linux and universal Mac builds (macOS 26 runner) and packages the bundles. It runs on pushes, pull requests and manual dispatch. To publish a release, update the project version in CMakeLists.txt and push the matching tag, such as `v2.0.1`. After all three builds pass, the workflow publishes the ZIPs and checksums and verifies the public downloads. The workflow does not provide developer signing or notarization.
+The [GitHub Actions workflow](.github/workflows/build.yml) automates Windows, Linux and universal Mac builds (macOS 26 runner) and packages the bundles. It runs on pushes, pull requests and manual dispatch. To publish a release, update the project version in CMakeLists.txt and push the matching tag, such as `v2.1.1`. After all 15 builds pass, the workflow publishes the ZIPs and checksums and verifies the public downloads. The workflow does not provide developer signing or notarization.
 
 ## Install
 
-Copy the complete `build/DynamicAQ_artefacts/Release/VST3/Dynamic AQ.vst3` bundle to a VST3 directory, then rescan in the DAW.
+Copy each complete .vst3 bundle from `build/<target>_artefacts/Release/VST3/` to a VST3 directory, then rescan in the DAW.
 
 | Platform | Location |
 | --- | --- |
@@ -58,7 +60,7 @@ Copy the complete `build/DynamicAQ_artefacts/Release/VST3/Dynamic AQ.vst3` bundl
 
 **Version 1 sessions** use a different VST3 class ID and automation IDs. Keep the original bundle if older sessions depend on it. On Linux, place version 2 in a subdirectory such as `~/.vst3/AQ2/` to avoid overwriting the original. The root Makefile builds only the original adapter with X11 and Cairo. Run `make check` for its tests.
 
-## First use
+## Dynamic AQ guide
 
 The default signal path is flat. To reduce a harsh resonance, drag a node to its frequency and leave Gain at 0 dB. Set Range to −6 dB, press Listen to hear the detector, then turn Listen off and lower Threshold until the movement meter responds. Shorten Attack to catch faster peaks. Lengthen Release for a smoother recovery.
 

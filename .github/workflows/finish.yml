@@ -7,31 +7,7 @@ permissions:
   contents: read
   actions: read
 jobs:
-  mac:
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 2bac53c408f61bc517f144dc6f842a3f2d088989
-          persist-credentials: false
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-      - run: cmake --build build --parallel 3 --target AQEcho_VST3 DynamicAQ_VST3 EngineTests EffectsTests
-      - run: ctest --test-dir build --output-on-failure
-      - run: |
-          for target in AQEcho DynamicAQ; do
-            cd "$GITHUB_WORKSPACE/build/${target}_artefacts/Release/VST3"
-            bundles=(*.vst3)
-            bundle="${bundles[0]}"
-            name="${bundle%.vst3}"
-            lipo "$bundle/Contents/MacOS/$name" -verify_arch arm64 x86_64
-            cmake -E tar cf "$GITHUB_WORKSPACE/${name// /-}-macos-universal.zip" --format=zip "$bundle"
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mac
-          path: "*.zip"
   publish:
-    needs: mac
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -49,13 +25,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: mac
+          github-token: ${{ github.token }}
+          run-id: 49875821363
       - name: Publish binaries and checksums
         run: |
           for zip in {Dynamic-AQ,AQ-Echo,AQ-FET,AQ-Bus,AQ-Space}-{windows-x64,macos-universal,linux-x86_64}.zip; do
             unzip -tq "$zip"
           done
           sha256sum *.zip > SHA256SUMS.txt
-          gh release create "$TAG" *.zip SHA256SUMS.txt --target 2bac53c408f61bc517f144dc6f842a3f2d088989 --title "AQ VST3 Suite $TAG" --notes "Choose your effect and operating system. Extract the ZIP and copy the entire .vst3 bundle into your VST3 folder. The universal macOS builds are not notarized. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
+          gh release create "$TAG" *.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "AQ VST3 Suite $TAG" --notes "Choose your effect and operating system. Extract the ZIP and copy the entire .vst3 bundle into your VST3 folder. The universal macOS builds are not notarized. See [installation instructions](https://github.com/$GH_REPO/blob/main/INSTALL.md)."
       - name: Verify public downloads without credentials
         run: |
           mkdir verify && cd verify

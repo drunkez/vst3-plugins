@@ -1,8 +1,8 @@
-# Installing Dynamic AQ
+# Installing AQ VST3 effects
 
-Download the ZIP for your platform from the [latest release](https://github.com/drunkez/vst3-plugins/releases/latest). Extract the ZIP once.
+Download the ZIP for your plugin and platform from the [latest release](https://github.com/drunkez/vst3-plugins/releases/latest). Extract the ZIP once.
 
-Copy the entire Dynamic AQ.vst3 bundle to the directory for your platform.
+Copy the entire `.vst3` bundle to the directory for your platform.
 
 | Platform | Directory |
 | --- | --- |
